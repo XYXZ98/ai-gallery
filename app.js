@@ -283,6 +283,7 @@ async function initAdmin() {
 }
 
   // 读取管理员列表
+
 async function loadAdminList() {
   const box = $("adminManagementList");
   box.textContent = "正在读取管理员列表…";
@@ -315,6 +316,71 @@ async function loadAdminList() {
       `${admin.email || "未知账号"} | ${admin.role === "owner" ? "主管理员" : "普通管理员"} | Bucket: ${admin.bucket_id}`;
 
     item.appendChild(info);
+
+    // 只有普通管理员显示删除按钮
+    if (admin.role === "admin") {
+      const deleteButton = document.createElement("button");
+
+      deleteButton.type = "button";
+      deleteButton.className = "button";
+      deleteButton.textContent = "删除管理员";
+
+      deleteButton.addEventListener("click", async () => {
+        const account = admin.email || admin.user_id;
+
+        // 第一次确认
+        const firstConfirm = confirm(
+          `确定要删除普通管理员吗？\n\n` +
+          `账号：${account}\n` +
+          `Bucket：${admin.bucket_id}\n\n` +
+          `该管理员的全部图集、图片和分享链接都将被永久删除。`
+        );
+
+        if (!firstConfirm) return;
+
+        // 第二次确认
+        const secondConfirm = confirm(
+          `最后确认！\n\n` +
+          `即将永久删除：${account}\n\n` +
+          `包括登录账号、全部图片、图集及专属 Bucket。\n` +
+          `此操作无法恢复，确定继续吗？`
+        );
+
+        if (!secondConfirm) return;
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = "正在删除…";
+
+        const { data: deleteData, error: deleteError } =
+          await sb.functions.invoke(
+            "admin-management",
+            {
+              body: {
+                action: "delete_admin",
+                user_id: admin.user_id
+              }
+            }
+          );
+
+        if (deleteError || deleteData?.error) {
+          alert(
+            "删除失败：" +
+            (deleteData?.error || deleteError.message)
+          );
+
+          deleteButton.disabled = false;
+          deleteButton.textContent = "删除管理员";
+          return;
+        }
+
+        alert("管理员及其全部数据已成功删除！");
+
+        await loadAdminList();
+      });
+
+      item.appendChild(deleteButton);
+    }
+
     box.appendChild(item);
   });
 }
