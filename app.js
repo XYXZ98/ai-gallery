@@ -282,12 +282,102 @@ async function initAdmin() {
   hide($("logoutBtn"));
 }
 
-  function loggedIn() {
-    hide($("loginPanel"));
-    show($("uploadPanel"));
-    show($("logoutBtn"));
-    loadGalleries();
+  // 读取管理员列表
+async function loadAdminList() {
+  const box = $("adminManagementList");
+  box.textContent = "正在读取管理员列表…";
+
+  const { data, error } = await sb.functions.invoke(
+    "admin-management",
+    {
+      body: { action: "list_admins" }
+    }
+  );
+
+  if (error || data?.error) {
+    box.textContent = "读取失败：" + (data?.error || error.message);
+    return;
   }
+
+  box.replaceChildren();
+
+  if (!data.admins || data.admins.length === 0) {
+    box.textContent = "暂无管理员";
+    return;
+  }
+
+  data.admins.forEach(admin => {
+    const item = document.createElement("div");
+    item.className = "admin-item";
+
+    const info = document.createElement("p");
+    info.textContent =
+      `${admin.email || "未知账号"} | ${admin.role === "owner" ? "主管理员" : "普通管理员"} | Bucket: ${admin.bucket_id}`;
+
+    item.appendChild(info);
+    box.appendChild(item);
+  });
+}
+
+  // 创建普通管理员
+$("createAdminForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  if (!currentAdmin || currentAdmin.role !== "owner") {
+    return;
+  }
+
+  const email = $("newAdminEmail").value.trim();
+  const password = $("newAdminPassword").value;
+  const bucket_id = $("newAdminBucket").value.trim();
+
+  const messageBox = $("adminManagementMessage");
+  const submitButton = $("createAdminForm").querySelector("button[type='submit']");
+
+  submitButton.disabled = true;
+  messageBox.textContent = "正在创建管理员…";
+
+  const { data, error } = await sb.functions.invoke(
+    "admin-management",
+    {
+      body: {
+        action: "create_admin",
+        email,
+        password,
+        bucket_id
+      }
+    }
+  );
+
+  submitButton.disabled = false;
+
+  if (error || data?.error) {
+    messageBox.textContent =
+      "创建失败：" + (data?.error || error.message);
+    return;
+  }
+
+  messageBox.textContent = "管理员创建成功！";
+  $("createAdminForm").reset();
+
+  await loadAdminList();
+});
+
+  function loggedIn() {
+  hide($("loginPanel"));
+  show($("uploadPanel"));
+  show($("logoutBtn"));
+
+  // 只有主管理员可以看到管理员管理面板
+  if (currentAdmin && currentAdmin.role === "owner") {
+    show($("adminManagementPanel"));
+    loadAdminList();
+  } else {
+    hide($("adminManagementPanel"));
+  }
+
+  loadGalleries();
+}
 
   $("loginForm").addEventListener("submit", async e => {
     e.preventDefault();
@@ -320,6 +410,7 @@ async function initAdmin() {
     await sb.auth.signOut();
     currentAdmin = null;
     hide($("uploadPanel"));
+    hide($("adminManagementPanel"));
     hide($("logoutBtn"));
     show($("loginPanel"));
   });
