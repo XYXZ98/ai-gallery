@@ -334,13 +334,13 @@ async function loadAdminList() {
         }
 
         const newPassword = prompt(
-          `请输入 ${account} 的新密码（至少 10 位）：`
+          `请输入 ${account} 的新密码（至少 6 位）：`
         );
 
         if (newPassword === null) return;
 
-        if (newPassword.length < 10) {
-          alert("新密码至少需要 10 位！");
+        if (newPassword.length < 6) {
+          alert("新密码至少需要 6 位！");
           return;
         }
 
