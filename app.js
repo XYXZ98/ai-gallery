@@ -3,8 +3,7 @@
   // Supabase 公开客户端配置，不要在这里放 service_role key。
   const SUPABASE_URL = "https://anewjpgoahbsgogyfohk.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_VNbnGBv8mO4eVLewb3aUkg_qHCDPsDI";
-  const BUCKET = "gallery";
-  const ADMIN_UID = "c46cadd2-f15a-4e66-b6bd-4101f15d4594";
+  let currentAdmin = null;
 
   // 图片分享认证 Edge Function
   const AUTH_API = SUPABASE_URL + "/functions/v1/gallery-auth";
@@ -240,16 +239,48 @@
   }
 
   // 以下为原有管理员功能，保持不变
-  async function initAdmin() {
-    const { data: { session } } = await sb.auth.getSession();
+  // 根据当前 Supabase Auth 用户读取管理员角色和专属 Bucket。
+async function loadAdminProfile(user) {
+  if (!user) return { data: null, error: new Error("未登录") };
 
-    if (session && session.user.id === ADMIN_UID) loggedIn();
-    else {
-      show($("loginPanel"));
-      hide($("uploadPanel"));
-      hide($("logoutBtn"));
+  const { data, error } = await sb
+    .from("gallery_admins")
+    .select("role,bucket_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error) return { data: null, error };
+
+  if (!data || !["owner", "admin"].includes(data.role) || !data.bucket_id) {
+    return { data: null, error: new Error("此账号没有管理员权限。") };
+  }
+
+  currentAdmin = {
+    userId: user.id,
+    role: data.role,
+    bucketId: data.bucket_id
+  };
+
+  return { data: currentAdmin, error: null };
+}
+
+async function initAdmin() {
+  const { data: { session } } = await sb.auth.getSession();
+
+  if (session) {
+    const { error } = await loadAdminProfile(session.user);
+
+    if (!error) {
+      loggedIn();
+      return;
     }
   }
+
+  currentAdmin = null;
+  show($("loginPanel"));
+  hide($("uploadPanel"));
+  hide($("logoutBtn"));
+}
 
   function loggedIn() {
     hide($("loginPanel"));
@@ -272,9 +303,12 @@
       return;
     }
 
-    if (data.user.id !== ADMIN_UID) {
+    const { error: profileError } = await loadAdminProfile(data.user);
+
+    if (profileError) {
+      currentAdmin = null;
       await sb.auth.signOut();
-      message($("loginMessage"), "此账号没有管理员权限。", "error");
+      message($("loginMessage"), profileError.message || "此账号没有管理员权限。", "error");
       return;
     }
 
@@ -284,6 +318,7 @@
 
   $("logoutBtn").addEventListener("click", async () => {
     await sb.auth.signOut();
+    currentAdmin = null;
     hide($("uploadPanel"));
     hide($("logoutBtn"));
     show($("loginPanel"));
@@ -294,7 +329,7 @@
 
     const { data: { user } } = await sb.auth.getUser();
 
-    if (!user || user.id !== ADMIN_UID) {
+    if (!user || !currentAdmin || user.id !== currentAdmin.userId) {
       message($("uploadMessage"), "管理员登录状态已失效，请重新登录。", "error");
       return;
     }
@@ -327,8 +362,12 @@
 
       const { data: g, error: ge } = await sb
         .from("galleries")
-        .insert({ title })
-        .select("id,share_id,title,created_at")
+        .insert({
+          title,
+          owner_id: currentAdmin.userId,
+          bucket_id: currentAdmin.bucketId
+        })
+        .select("id,share_id,title,created_at,owner_id,bucket_id")
         .single();
 
       if (ge) throw ge;
@@ -339,7 +378,7 @@
         const path = `${gallery.id}/${Date.now()}_${i}_${safeName(file.name)}`;
 
         const { error: ue } = await sb.storage
-          .from(BUCKET)
+          .from(currentAdmin.bucketId)
           .upload(path, file, {
             cacheControl: "3600",
             upsert: false,
@@ -372,7 +411,7 @@
 
     } catch (e) {
       if (uploaded.length) {
-        await sb.storage.from(BUCKET).remove(uploaded);
+        await sb.storage.from(currentAdmin.bucketId).remove(uploaded);
       }
 
       if (gallery) {
@@ -396,7 +435,7 @@
 
     const { data, error } = await sb
       .from("galleries")
-      .select("id,share_id,title,created_at")
+      .select("id,share_id,title,created_at,owner_id,bucket_id")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -465,7 +504,7 @@
 
     if (rows.length) {
       const { error: se } = await sb.storage
-        .from(BUCKET)
+        .from(g.bucket_id)
         .remove(rows.map(x => x.file_name));
 
       if (se) {
