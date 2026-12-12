@@ -317,6 +317,70 @@ async function loadAdminList() {
 
     item.appendChild(info);
 
+    
+    // 只有普通管理员显示重置密码按钮
+    if (admin.role === "admin") {
+      const resetButton = document.createElement("button");
+
+      resetButton.type = "button";
+      resetButton.className = "button";
+      resetButton.textContent = "重置密码";
+
+      resetButton.addEventListener("click", async () => {
+        const account = admin.email || admin.user_id;
+
+        if (!confirm(`确定要重置 ${account} 的登录密码吗？`)) {
+          return;
+        }
+
+        const newPassword = prompt(
+          `请输入 ${account} 的新密码（至少 10 位）：`
+        );
+
+        if (newPassword === null) return;
+
+        if (newPassword.length < 10) {
+          alert("新密码至少需要 10 位！");
+          return;
+        }
+
+        const confirmPassword = prompt("请再次输入新密码确认：");
+
+        if (confirmPassword === null) return;
+
+        if (newPassword !== confirmPassword) {
+          alert("两次输入的密码不一致！");
+          return;
+        }
+
+        resetButton.disabled = true;
+        resetButton.textContent = "正在重置…";
+
+        const { data: resetData, error: resetError } =
+          await sb.functions.invoke("admin-management", {
+            body: {
+              action: "reset_admin_password",
+              user_id: admin.user_id,
+              new_password: newPassword
+            }
+          });
+
+        if (resetError || resetData?.error) {
+          alert("重置失败：" + (resetData?.error || resetError.message));
+          resetButton.disabled = false;
+          resetButton.textContent = "重置密码";
+          return;
+        }
+
+        alert("管理员密码重置成功！");
+        resetButton.disabled = false;
+        resetButton.textContent = "重置密码";
+      });
+
+      item.appendChild(resetButton);
+    }
+
+
     // 只有普通管理员显示删除按钮
     if (admin.role === "admin") {
       const deleteButton = document.createElement("button");
