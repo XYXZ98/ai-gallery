@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 图片分享站</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">AI Gallery</a>
+    <nav><a href="./">分享首页</a><a href="#admin" id="adminNav">管理后台</a></nav>
+  </header>
+  <main>
+    <section id="shareView" class="hidden">
+      <div class="page-head">
+        <div><p class="eyebrow">PUBLIC GALLERY</p><h1 id="galleryTitle">图片分享</h1><p id="galleryMeta" class="muted"></p></div>
+        <button id="copyShare" class="secondary">复制分享链接</button>
+      </div>
+      <div id="shareImages" class="image-grid"></div>
+      <p id="shareError" class="notice hidden"></p>
+    </section>
+
+    <section id="homeView">
+      <div class="hero">
+        <p class="eyebrow">YOUR PRIVATE IMAGE LIBRARY</p>
+        <h1>简单分享你的图片</h1>
+        <p>上传图片，自动生成一个可以直接分享给朋友的链接。</p>
+        <a class="button" href="#admin">进入管理后台</a>
+      </div>
+      <div class="intro"><h2>如何使用</h2><p>管理员登录后创建图集并上传图片。每个图集都有独立链接，访客无需账号即可查看。</p></div>
+    </section>
+
+    <section id="adminView" class="hidden">
+      <div class="page-head"><div><p class="eyebrow">ADMIN</p><h1>管理后台</h1><p class="muted">只有已授权的管理员账号可以上传和管理图片。</p></div><button id="logoutBtn" class="secondary hidden">退出登录</button></div>
+      <div id="loginPanel" class="panel narrow">
+        <h2>管理员登录</h2>
+        <form id="loginForm">
+          <label>邮箱<input id="email" type="email" autocomplete="username" required></label>
+          <label>密码<input id="password" type="password" autocomplete="current-password" required></label>
+          <button class="button" type="submit">登录</button>
+          <p id="loginMessage" class="notice"></p>
+        </form>
+      </div>
+      <div id="uploadPanel" class="hidden">
+        <div class="panel">
+          <h2>创建新图集</h2>
+          <form id="uploadForm">
+            <label>图集名称<input id="galleryName" maxlength="100" placeholder="例如：今日生成作品" value="我的图片分享"></label>
+            <label>选择图片（可多选）<input id="imageFiles" type="file" accept="image/*" multiple required></label>
+            <p class="muted small">建议单张图片不超过 20 MB。支持常见 JPG、PNG、WebP、GIF 格式。</p>
+            <button id="uploadBtn" class="button" type="submit">上传并生成分享链接</button>
+            <p id="uploadMessage" class="notice"></p>
+          </form>
+          <div id="newShare" class="share-result hidden"><strong>图集创建成功！分享链接：</strong><div class="copyline"><input id="shareUrl" readonly><button id="copyNewShare" class="secondary" type="button">复制</button></div><a id="openNewShare" target="_blank" rel="noopener">打开分享页面 ↗</a></div>
+        </div>
+        <div class="panel"><h2>已有图集</h2><div id="galleryList"><p class="muted">正在读取…</p></div></div>
+      </div>
+    </section>
+  </main>
+  <footer>AI Gallery · 图片由 Supabase Storage 托管</footer>
+  <dialog id="imageDialog"><button id="closeDialog" class="close" aria-label="关闭">×</button><img id="largeImage" alt="放大预览"></dialog>
+</body>
+</html>
