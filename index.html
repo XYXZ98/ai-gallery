@@ -58,6 +58,30 @@
         </div>
         <div class="panel"><h2>已有图集</h2><div id="galleryList"><p class="muted">正在读取…</p></div></div>
       </div>
+        <div id="adminManagementPanel" class="panel hidden">
+          <h2>管理员管理</h2>
+
+          <h3>创建普通管理员</h3>
+          <form id="createAdminForm">
+            <label>登录邮箱
+              <input id="newAdminEmail" type="email" required placeholder="admin@example.com">
+            </label>
+
+            <label>登录密码
+              <input id="newAdminPassword" type="password" minlength="10" required placeholder="至少 10 位">
+            </label>
+
+            <label>专属 Bucket 名称
+              <input id="newAdminBucket" type="text" required placeholder="例如：admin2">
+            </label>
+
+            <button class="button" type="submit">创建管理员</button>
+            <p id="adminManagementMessage" class="notice"></p>
+          </form>
+
+          <h3>现有管理员</h3>
+          <div id="adminManagementList">正在读取…</div>
+        </div>
     </section>
   </main>
   <footer>AI Gallery · 图片由 Supabase Storage 托管</footer>
